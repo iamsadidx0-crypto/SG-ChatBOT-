@@ -1,66 +1,69 @@
 import express from "express";
 import dotenv from "dotenv";
 import fetch from "node-fetch";
+import cors from "cors";
 
 dotenv.config();
 
 const app = express();
+
+// ✅ FIX 1: CORS
+app.use(cors({ origin: "*" }));
+
 app.use(express.json());
 
 // 🔑 API KEY
 const API_KEY = process.env.OPENROUTER_KEY;
 
-// 🧠 Best stable model (more reliable than gpt-4o-mini in OpenRouter sometimes)
-const MODEL = "meta-llama/llama-3.1-8b-instruct";
+// 🔥 FIX 2: Stable model
+const MODEL = "openai/gpt-4o-mini";
 
+// 🔥 ROOT ROUTE (fix Cannot GET /)
+app.get("/", (req, res) => {
+  res.send("SG ChatBOT running ✅");
+});
+
+// 🔥 CHAT ROUTE
 app.post("/chat", async (req, res) => {
   try {
     const userMessage = req.body.message;
 
     if (!userMessage) {
-      return res.status(400).json({ error: "Message is required" });
+      return res.json({ reply: "Please send a message" });
     }
 
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${API_KEY}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://sg-chatbot.onrender.com",
-        "X-Title": "SG ChatBOT"
+        "Content-Type": "application/json"
       },
       body: JSON.stringify({
         model: MODEL,
         messages: [
-          {
-            role: "system",
-            content: "You are SG ChatBOT, a helpful assistant."
-          },
-          {
-            role: "user",
-            content: userMessage
-          }
+          { role: "user", content: userMessage }
         ]
       })
     });
 
     const data = await response.json();
 
-    console.log("DEBUG RESPONSE:", JSON.stringify(data, null, 2));
+    console.log("API DATA:", data);
 
-    const reply = data?.choices?.[0]?.message?.content;
-
-    if (!reply) {
-      return res.status(500).json({
-        error: data?.error || "No response from AI"
-      });
-    }
+    // ✅ SAFE reply
+    const reply =
+      data?.choices?.[0]?.message?.content ||
+      data?.error?.message ||
+      "No response from AI";
 
     res.json({ reply });
 
   } catch (err) {
-    console.error("SERVER ERROR:", err);
-    res.status(500).json({ error: err.message });
+    console.error("ERROR:", err);
+
+    res.json({
+      reply: "Server error, try again"
+    });
   }
 });
 
