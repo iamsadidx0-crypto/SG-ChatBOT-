@@ -7,29 +7,24 @@ dotenv.config();
 
 const app = express();
 
-// ✅ FIX 1: CORS
 app.use(cors({ origin: "*" }));
-
 app.use(express.json());
 
-// 🔑 API KEY
 const API_KEY = process.env.OPENROUTER_KEY;
-
-// 🔥 FIX 2: Stable model
 const MODEL = "openai/gpt-4o-mini";
 
-// 🔥 ROOT ROUTE (fix Cannot GET /)
+// ROOT
 app.get("/", (req, res) => {
   res.send("SG ChatBOT running ✅");
 });
 
-// 🔥 CHAT ROUTE
+// 🧠 CHAT WITH MEMORY
 app.post("/chat", async (req, res) => {
   try {
-    const userMessage = req.body.message;
+    const messages = req.body.messages;
 
-    if (!userMessage) {
-      return res.json({ reply: "Please send a message" });
+    if (!messages) {
+      return res.json({ reply: "No messages provided" });
     }
 
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -41,16 +36,17 @@ app.post("/chat", async (req, res) => {
       body: JSON.stringify({
         model: MODEL,
         messages: [
-          { role: "user", content: userMessage }
+          {
+            role: "system",
+            content: "You are SG ChatBOT, remember previous conversation and reply smartly."
+          },
+          ...messages // 🧠 FULL MEMORY
         ]
       })
     });
 
     const data = await response.json();
 
-    console.log("API DATA:", data);
-
-    // ✅ SAFE reply
     const reply =
       data?.choices?.[0]?.message?.content ||
       data?.error?.message ||
